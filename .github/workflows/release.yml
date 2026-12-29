@@ -1,0 +1,38 @@
+name: Publish experimental release
+on:
+  create:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.event.ref_type == 'branch' && startsWith(github.event.ref, 'release/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release source
+        id: release
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF#refs/heads/release/}"
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          if git show-ref --verify --quiet "refs/tags/$tag"; then echo "Tag already exists"; exit 1; fi
+          tr -d '\r' < calm_streets.luau | grep -Fqx "local VERSION = \"${tag#v}\""
+          test -f "docs/releases/$tag.md"
+          sha256sum calm_streets.luau LICENSE LICENSE-lively-npcs.txt > SHA256SUMS.txt
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Publish experimental prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          gh release create "$TAG" calm_streets.luau LICENSE LICENSE-lively-npcs.txt SHA256SUMS.txt \
+            --target "$GITHUB_SHA" --title "Calm Streets $TAG (Experimental)" \
+            --notes-file "docs/releases/$TAG.md" --prerelease --latest=false
+
