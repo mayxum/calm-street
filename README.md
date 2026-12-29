@@ -2,9 +2,9 @@
 
 Calm Streets is a small VISE script for GTA VI story mode. It aims to make ordinary street encounters and traffic a little less frustrating without removing the consequences of provoking people.
 
-[Download the experimental release](https://github.com/mayxum/calm-street/releases) � [Report a problem](https://github.com/mayxum/calm-street/issues)
+[Download latest release](https://github.com/mayxum/calm-street/releases/latest) | [Report a problem](https://github.com/mayxum/calm-street/issues)
 
-> **Experimental:** Version 0.2.1 has passed simulated-street tests. A short in-game session confirmed that it loads, but its gameplay effects are not yet established. Use only in offline single-player. Keep a backup of your saves and remove the script if you encounter unexpected behavior.
+> **Experimental:** Version 0.2.2 has passed the developer's simulated-street tests and the developer reports a successful gameplay session. Its gameplay effects, especially police and mission behavior, need further testing. Use only in offline single-player. Keep a backup of your saves and remove the script if you encounter unexpected behavior.
 
 ## What it does
 
@@ -41,7 +41,7 @@ Edit the values near the top of `calm_streets.luau` with the game closed.
 
 ## Testing and limitations
 
-The developer's simulated street suite reports 86 passing cases; VISE's strict validator reported zero errors or warnings. These tests do not verify actual native behavior, game compatibility or performance. In one roughly 22-minute in-game session, the script loaded without a logged error and recorded 0.15 ms average / 0.67 ms maximum scan duration. Only three drivers were calmed, with zero recorded fight or police interventions; gameplay effectiveness remains unproven. The pause/resume event was observed, but a full mission was not confirmed. Population-type filtering may exclude ordinary pedestrians; do not broaden it without verifying which NPCs are safe to modify. Mission protection relies on the game's mission flag, which may not cover every random event or pre-mission interaction. Driver behavior changes applied before a mission remain until the driver despawns. Existing officer tasks may also persist.
+The developer's simulated street suite reports 89 passing cases; VISE's strict validator reported zero errors or warnings. These tests do not verify actual native behavior or game compatibility. Two sessions on 0.2.1 (roughly 22 and 15 minutes) recorded no script errors, three and five drivers calmed, and no fight or police interventions. Population type 6 accounted for most nearby people. Version 0.2.2 includes population types 1 through 6 as eligible ambient NPCs, while types 7 and 8 remain excluded and mission/cutscene protection remains in place. The developer reports that 0.2.2 worked well in a gameplay session, but more testing is needed. Police may redirect or stop targeting the player without actually arresting an attacker, because the arrest native's behavior is unverified. The pause/resume event was observed on 0.2.1, but a full mission was not confirmed. Mission protection relies on the game's mission flag, which may not cover every random event or pre-mission interaction. Driver behavior changes applied before a mission remain until the driver despawns. Existing officer tasks may also persist.
 
 Check lines beginning with `calm_streets:` in `vise.log` for activity counts, population types, scan timings and mission pause/resume messages. The first periodic report appears after roughly two minutes of active game time. If you report a problem, include the runtime and game versions, what happened, and relevant sanitized log lines.
 
