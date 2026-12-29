@@ -23,7 +23,7 @@ function C.you_hit_first() local p = calm_one({}) hurts(me, p) run(1) p.fights[m
 function C.you_rammed() local car = vehicle({ driver = me }) me.car = car local p = calm_one({}) hurts(car, p) run(1) p.fights[me.h] = true run(40) eq(got("remove", p), 0, "times") end
 function C.someone_else_drove() local car = vehicle({ driver = person({ foot = false }) }) me.car = car local p = calm_one(mad({})) hurts(car, p) run(2) eq(got("remove", p), 1, "times") end
 function C.you_fired() me.shooting = true run(1) me.shooting = false local p = calm_one(mad({})) run(15) eq(got("remove", p), 0, "times") eq(got("agitation"), 0, "small stuff") end
-function C.not_story_people() for _, f in { { pop = 7 }, { animal = true }, { pop = 0 }, { pop = 6 }, { pop = 8 } } do calm_one(mad(f)) end W.partner = calm_one(mad({})) run(5) eq(got("remove"), 0, "times") end
+function C.not_story_people() for _, f in { { pop = 7 }, { animal = true }, { pop = 0 }, { pop = 9 }, { pop = 8 } } do calm_one(mad(f)) end W.partner = calm_one(mad({})) run(5) eq(got("remove"), 0, "times") end
 -- who began, fight by fight
 function C.new_fight_new_judgement() local p = hot_one({}) local c = cop() attacks(p, 2) assert(got("arrest", c, p) >= 1, "first") p.fights = {} run(60) local n = got("arrest") hurts(me, p) run(1) p.fights[me.h] = true c.targets = me.h attacks(p, 20) eq(got("arrest"), n, "you began the second") eq(got("remove", c), 0, "gun off you") end
 function C.your_old_fault_is_forgotten() local p = hot_one({}) local c = cop() hurts(me, p) run(60) attacks(p, 2) eq(got("arrest", c, p), 1, "arrest") end
@@ -53,6 +53,9 @@ function C.cop_when_wanted() me.stars = 2 local p = hot_one({}) local c = cop({ 
 function C.case_before_stars() me.incident = true local p = hot_one({}) local c = cop({ targets = me.h }) attacks(p, 10) eq(got("remove"), 0, "gun off you") eq(got("arrest"), 0, "arrest") end
 function C.witness_before_stars() me.witnesses = true local p = hot_one({}) local c = cop({ targets = me.h }) attacks(p, 10) eq(got("remove"), 0, "gun off you") eq(got("arrest"), 0, "arrest") end
 function C.you_hit_the_cop() local p = hot_one({}) local c = cop({ targets = me.h, blind = true }) hurts(me, c) attacks(p, 10) eq(got("remove"), 0, "gun off you") end
+function C.most_people_are_type_6() local p = calm_one(mad({ pop = 6 })) local d = road({ x = 20 }) d.pop = 6 run(2) eq(got("remove", p, me), 1, "target") eq(got("ability", d), 1, "driver") end
+function C.type_6_officer() local p = hot_one({ pop = 6 }) local c = cop({ pop = 6 }) attacks(p, 1) eq(got("arrest", c, p), 1, "arrest") end
+function C.type_6_rests_in_a_mission() W.mission = true calm_one(mad({ pop = 6 })) local d = road({ x = 20 }) d.pop = 6 run(5) eq(got("remove") + got("ability"), 0, "touched") end
 function C.mission_cop() local p = hot_one({}) local c = cop({ pop = 7, targets = me.h }) attacks(p, 5) eq(got("remove", c), 0, "gun off you") eq(got("arrest", c), 0, "arrest") end
 -- crimes are the game's: it can only drop all or none of what you did to someone, a robbery too
 function C.no_crime_native() for _, stars in { 0, 1, 2 } do me.stars = stars attacks(hot_one({}), 3) end for name in N do assert(not string.find(name, "CRIME"), name) end end

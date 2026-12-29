@@ -1,4 +1,4 @@
--- Calm Streets 0.2.1: people, drivers and police who only turn on you when you give them a reason.
+-- Calm Streets 0.2.2: people, drivers and police who only turn on you when you give them a reason.
 -- For GTA VI 1.0.2.1 with VISE. Offline story mode. No menu, no keys, nothing on screen.
 -- To remove it, delete this file. To change it, edit the values below and save.
 -- Parts of the reading of nearby people come from Lively NPCs, Copyright (c) 2026 mirrox1337, MIT License:
@@ -14,7 +14,7 @@ local POLICE = true -- police go after whoever attacked you, not after you, whil
 
 -- ---- nothing to change below ----------------------------------------------------------------------------------------
 
-local VERSION = "0.2.1"
+local VERSION = "0.2.2"
 local STYLE = 0x104087 -- the way of driving that the game's own scripts give a wandering driver most often
 local STYLE_KEEP = 262315 -- the experiment: GTA V's normal way without its bit for changing lanes; unproven here
 local FRESH = 45 -- a fight is over when nobody has done anything for this many seconds
@@ -133,7 +133,7 @@ local function cars_near(x, y, z, r)
 	return list
 end
 
--- The game's kind of someone: 1 to 5 of the street, 7 a story's, 8 a scene's.
+-- The game's kind of someone: 1 to 6 of the street (6 is most people and drivers, as two other mods saw in play), 7 a story's, 8 a scene's.
 local function kind(who)
 	return native("ENTITY::GET_ENTITY_POPULATION_TYPE", "h->u32", who)
 end
@@ -143,7 +143,7 @@ local function of_the_street(who, partner)
 	local t = kind(who)
 	return t ~= nil
 		and t >= 1
-		and t <= 5
+		and t <= 6
 		and who ~= partner
 		and no("PED::IS_PED_A_PLAYER", "h->b", who)
 		and yes("PED::IS_PED_HUMAN", "h->b", who)
@@ -561,7 +561,7 @@ local function say()
 		"calm_streets: %d min: %d fights ended, %d drivers calmed, %d kept their lane; police: %d sent to attackers, %d stood down; scan %.2f ms, longest %.2f, most calls %d",
 		clock // 60, c.calmed, c.drivers, c.lanes, c.arrests, c.stand, c.sum / math.max(c.scans, 1), c.worst, c.calls
 	))
-	-- which kinds of people the game says are near you; only 1 to 5 are ever touched
+	-- which kinds of people the game says are near you; only 1 to 6 are ever touched
 	vise.log(string.sub("calm_streets: kinds of people seen: " .. table.concat(types, " "), 1, 250))
 end
 
