@@ -1,4 +1,4 @@
--- Calm Streets 0.2.2: people, drivers and police who only turn on you when you give them a reason.
+-- Calm Streets 0.2.4: people, drivers and police who only turn on you when you give them a reason.
 -- For GTA VI 1.0.2.1 with VISE. Offline story mode. No menu, no keys, nothing on screen.
 -- To remove it, delete this file. To change it, edit the values below and save.
 -- Parts of the reading of nearby people come from Lively NPCs, Copyright (c) 2026 mirrox1337, MIT License:
@@ -14,11 +14,12 @@ local POLICE = true -- police go after whoever attacked you, not after you, whil
 
 -- ---- nothing to change below ----------------------------------------------------------------------------------------
 
-local VERSION = "0.2.2"
+local VERSION = "0.2.4"
 local STYLE = 0x104087 -- the way of driving that the game's own scripts give a wandering driver most often
 local STYLE_KEEP = 262315 -- the experiment: GTA V's normal way without its bit for changing lanes; unproven here
 local FRESH = 45 -- a fight is over when nobody has done anything for this many seconds
-local NEAR_COP = 40 -- metres
+local NEAR_COP = 40 -- metres, for an attacker who shoots
+local ARREST = 12 -- metres, for one who doesn't: from further away the order to arrest does nothing, others found
 
 local clock, scan_at, cars_at, say_at = 0, 1, 1.25, 120
 local shot_at, trouble_till = -1000, 0 -- when you last fired; until when you are the one causing trouble
@@ -26,13 +27,14 @@ local people = {} -- who -> { model, seen, and of the fight that is on: began ("
 local drivers = {} -- driver -> when they were calmed
 local held = {} -- driver -> { till, car }: until when they keep their lane
 local sent = {} -- officer -> when they may be told something again
+local killed = {} -- where you killed someone lately -> { x, y, z, at }, by who it was
 local stood_down = {} -- officer -> { times, at }
 local paused, resume_at = false, 0 -- a mission or cutscene is on, or was until just now: hands off everything
 local story_near = true -- someone of a story's is near, or it isn't known: hands off what works on everyone
 local my_car, my_car_at = nil, -1000 -- the last car you drove
 local errors, error_at, stopped = 0, 0, false
 local calls, seen_types = 0, {}
-local count = { calmed = 0, drivers = 0, lanes = 0, arrests = 0, stand = 0, scans = 0, worst = 0, sum = 0, calls = 0 }
+local count = { calmed = 0, drivers = 0, lanes = 0, arrests = 0, stand = 0, scans = 0, worst = 0, sum = 0, calls = 0, crashes = 0, kills = 0, looks = 0, quiet = 0 }
 
 local said = {}
 local function native(name, sig, ...)
@@ -152,6 +154,10 @@ local function sees(who, whom)
 	return yes("ENTITY::HAS_ENTITY_CLEAR_LOS_TO_ENTITY", "h,h,b,b->b", who, whom, true, true)
 end
 
+-- You are causing trouble, and for so many seconds more.
+local function trouble(secs)
+	trouble_till = math.max(trouble_till, clock + secs)
+end
 -- You are not the one causing trouble.
 local function quiet()
 	return clock > trouble_till and clock - shot_at > 20
@@ -181,7 +187,7 @@ local function provoke(who)
 		p.hit_back = true
 	else
 		p.began = "you"
-		trouble_till = math.max(trouble_till, clock + 30)
+		trouble(30)
 	end
 end
 local function forget()
@@ -241,16 +247,17 @@ local function officer(cop, me, attacker, at, armed)
 	if attacker and (attacker.p.officers[cop] or attacker.p.sent < 2) then
 		local who, p = attacker.who, attacker.p
 		local x, y, z = place(who)
+		local shoots = yes("WEAPON::IS_PED_ARMED", "h,i32->b", who, 4) and yes("PED::IS_PED_SHOOTING", "h->b", who)
 		if
 			x
-			and apart(x, y, z, at[1], at[2], at[3]) < NEAR_COP
+			and apart(x, y, z, at[1], at[2], at[3]) < (if shoots then NEAR_COP else ARREST)
 			and no("PED::IS_PED_IN_COMBAT", "h,h->b", cop, who)
 			and sees(cop, who)
 		then
 			if on_you then
 				native("PED::_REMOVE_TARGET", "h,h->", cop, me)
 			end
-			if yes("WEAPON::IS_PED_ARMED", "h,i32->b", who, 4) and yes("PED::IS_PED_SHOOTING", "h->b", who) then
+			if shoots then
 				native("TASK::TASK_COMBAT_PED", "h,h,u32,i32,i32,i32->", cop, who, 0, 0, 0, 0)
 			else
 				native("TASK::TASK_ARREST_PED", "h,h->", cop, who)
@@ -292,8 +299,18 @@ local function scan_people(me)
 	if not partner or not stars or not near then
 		return
 	end
+	if stars > 0 then
+		trouble(30) -- who is angry when the stars are gone may still have a reason
+	end
+	if yes("ENTITY::IS_ENTITY_DEAD", "h->b", me) or yes("PLAYER::IS_PLAYER_BEING_ARRESTED", "h,b->b", me, true) then
+		trouble(10)
+		return
+	end
 	local car = driven(me)
 	if car then
+		if car ~= my_car then
+			trouble(30) -- it may be someone's
+		end
 		my_car, my_car_at = car, clock
 	end
 	local mine = if clock - my_car_at < 3 then my_car else nil
@@ -352,6 +369,27 @@ local function scan_people(me)
 	end
 	story_near = story
 
+	-- Where you killed someone, people and police have their reasons for ten minutes, also when you come back later.
+	for _, o in others do
+		if o.p.began == "you" and not killed[o.who] and yes("ENTITY::IS_ENTITY_DEAD", "h->b", o.who) then
+			local x, y, z = place(o.who)
+			if x then
+				killed[o.who] = { x, y, z, clock }
+				count.kills += 1
+			end
+		end
+	end
+	if next(killed) then
+		local x, y, z = place(me)
+		for who, k in killed do
+			if clock - k[4] > 600 then
+				killed[who] = nil
+			elseif not x or apart(x, y, z, k[1], k[2], k[3]) < 80 then
+				trouble(10)
+			end
+		end
+	end
+
 	local attacker
 	for _, o in others do
 		local who, p = o.who, o.p
@@ -390,6 +428,10 @@ local function scan_people(me)
 		end
 	end
 
+	count.looks += 1
+	if quiet() then
+		count.quiet += 1
+	end
 	if PEOPLE and stars == 0 and quiet() then
 		for _, o in others do
 			local who, p = o.who, o.p
@@ -401,6 +443,8 @@ local function scan_people(me)
 				and own_number(who) >= HOT_HEADS
 				and no("ENTITY::IS_ENTITY_DEAD", "h->b", who)
 				and yes("PED::IS_PED_ON_FOOT", "h->b", who)
+				and no("PED::IS_PED_RAGDOLL", "h->b", who)
+				and no("WEAPON::IS_PED_ARMED", "h,i32->b", who, 4) -- guards, shopkeepers and gangs have their reasons
 			then
 				p.calmed += 1
 				count.calmed += 1
@@ -462,9 +506,6 @@ local function scan_cars(me)
 			holding += 1
 		end
 	end
-	if not DRIVERS and not fast then
-		return
-	end
 	local x, y, z = place(me)
 	local fx, fy = native("ENTITY::GET_ENTITY_FORWARD_VECTOR", "h->v3", mine or me)
 	local partner = native("PLAYER::_GET_PARTNER_PED", "->h")
@@ -472,8 +513,21 @@ local function scan_cars(me)
 		return
 	end
 	local ahead = if fast then 60 else 0
+	local last = if clock - my_car_at < 3 then my_car else nil
+	local riding = entity("PED::GET_VEHICLE_PED_IS_USING", "h,b->h", me, false)
 	for _, car in cars_near(x + fx * ahead, y + fy * ahead, z, if fast then 75 else 50) do
+		if car == riding then
+			continue
+		end
 		local driver = entity("VEHICLE::GET_PED_IN_VEHICLE_SEAT", "h,i32->h", car, -1)
+		-- you hit their car: whoever gets out angry has a reason
+		if car ~= last and (hurt(car, me) or (last and hurt(car, last))) then
+			trouble(30)
+			count.crashes += 1
+			if driver and driver ~= me and real_ped(driver) then
+				provoke(driver)
+			end
+		end
 		if not driver or driver == me or (drivers[driver] and not fast) then
 			continue
 		end
@@ -536,7 +590,7 @@ local function hands_off()
 	if on ~= false then
 		resume_at = clock + 3
 		if on then
-			trouble_till = math.max(trouble_till, clock + 20) -- who is angry right after it has reasons this script didn't see
+			trouble(20) -- who is angry right after it has reasons this script didn't see
 		end
 		if not paused then
 			paused = true
@@ -560,6 +614,10 @@ local function say()
 	vise.log(string.format(
 		"calm_streets: %d min: %d fights ended, %d drivers calmed, %d kept their lane; police: %d sent to attackers, %d stood down; scan %.2f ms, longest %.2f, most calls %d",
 		clock // 60, c.calmed, c.drivers, c.lanes, c.arrests, c.stand, c.sum / math.max(c.scans, 1), c.worst, c.calls
+	))
+	vise.log(string.format(
+		"calm_streets: you gave no reason %d%% of the time; looks that saw a car you hit: %d, people you killed: %d",
+		100 * c.quiet // math.max(c.looks, 1), c.crashes, c.kills
 	))
 	-- which kinds of people the game says are near you; only 1 to 6 are ever touched
 	vise.log(string.sub("calm_streets: kinds of people seen: " .. table.concat(types, " "), 1, 250))
