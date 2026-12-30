@@ -56,6 +56,28 @@ function C.you_hit_the_cop() local p = hot_one({}) local c = cop({ targets = me.
 function C.most_people_are_type_6() local p = calm_one(mad({ pop = 6 })) local d = road({ x = 20 }) d.pop = 6 run(2) eq(got("remove", p, me), 1, "target") eq(got("ability", d), 1, "driver") end
 function C.type_6_officer() local p = hot_one({ pop = 6 }) local c = cop({ pop = 6 }) attacks(p, 1) eq(got("arrest", c, p), 1, "arrest") end
 function C.type_6_rests_in_a_mission() W.mission = true calm_one(mad({ pop = 6 })) local d = road({ x = 20 }) d.pop = 6 run(5) eq(got("remove") + got("ability"), 0, "touched") end
+-- you ran someone over and come back to the place
+local function ran_over(f) local car = vehicle({ driver = me }) me.car = car local p = calm_one(f or {}) hurts(car, p) p.dead = true run(1) me.car = nil return p end
+function C.back_at_the_body() ran_over() me.x = 500 run(60) me.x = 0 run(1) W.calls = {} calm_one(mad({})) run(10) eq(got("remove"), 0, "calmed") eq(got("agitation"), 0, "small stuff") end
+function C.body_no_longer_listed() local p = ran_over() W.e[p.h] = nil run(120) W.calls = {} calm_one(mad({})) run(10) eq(got("remove"), 0, "calmed") end
+function C.far_from_the_body() ran_over() me.x = 500 run(60) local q = calm_one(mad({ x = 505 })) run(5) eq(got("remove", q, me), 1, "calmed") end
+function C.body_after_ten_minutes() ran_over() run(640) local q = calm_one(mad({})) run(5) eq(got("remove", q, me), 1, "calmed") end
+function C.someone_elses_body() calm_one({ dead = true }) run(2) local q = calm_one(mad({})) run(5) eq(got("remove", q, me), 1, "calmed") end
+function C.police_at_your_body() ran_over() run(60) local q = hot_one({}) local c = cop({ targets = me.h }) attacks(q, 5) eq(got("arrest"), 0, "arrest") eq(got("remove", c), 0, "gun off you") end
+-- reasons to be angry that the script must see
+function C.crashed_into_their_car() local mine = vehicle({ driver = me }) me.car = mine run(40) local d = calm_one({ foot = false }) local c = vehicle({ x = 6, driver = d }) d.car = c hurts(mine, c) run(1) c.driver = nil d.car = nil d.foot = true d.fights[me.h] = true run(60) eq(got("remove", d), 0, "calmed") end
+function C.crash_they_are_out_already() local mine = vehicle({ driver = me }) me.car = mine run(40) local c = vehicle({ x = 6 }) hurts(mine, c) run(0.6) calm_one(mad({})) run(20) eq(got("remove"), 0, "calmed") end
+function C.beat_on_their_car() run(40) local c = vehicle({ x = 6 }) hurts(me, c) run(0.6) calm_one(mad({})) run(20) eq(got("remove"), 0, "calmed") end
+function C.no_crash_no_reason() local mine = vehicle({ driver = me }) me.car = mine run(40) vehicle({ x = 6, driver = person({ foot = false }) }) local q = calm_one(mad({})) run(2) eq(got("remove", q, me), 1, "calmed") end
+function C.took_a_parked_car() run(5) me.car = vehicle({ driver = me }) run(1) calm_one(mad({})) run(20) eq(got("remove"), 0, "calmed") end
+function C.gunman_is_left_alone() calm_one(mad({ gun = true })) run(10) eq(got("remove"), 0, "calmed") eq(got("tasks"), 0, "tasks") end
+function C.on_the_ground() calm_one(mad({ ragdoll = true })) run(10) eq(got("tasks"), 0, "tasks") end
+function C.just_lost_the_stars() me.stars = 2 run(60) calm_one(mad({})) run(1) me.stars = 0 run(60) eq(got("remove"), 0, "calmed") end
+function C.you_are_dead() me.dead = true calm_one(mad({})) run(5) eq(#W.calls, 0, "calls") end
+function C.you_are_arrested() me.busted = true calm_one(mad({})) local c = cop({ targets = me.h }) run(5) eq(got("remove"), 0, "calmed") eq(got("tasks", c), 0, "officer") end
+function C.officer_too_far_to_arrest() local p = hot_one({}) local c = cop({ x = 30 }) attacks(p, 5) eq(got("arrest", c), 0, "arrest") end
+function C.officer_far_from_a_gunman() local p = hot_one({ gun = true, shooting = true }) local c = cop({ x = 30 }) attacks(p, 2) eq(got("combat", c, p), 1, "combat") end
+function C.taxi_you_ride_in() local d = person({ foot = false }) local t = vehicle({ driver = d }) d.car = t me.car = t run(5) eq(got("ability", d), 0, "ability") end
 function C.mission_cop() local p = hot_one({}) local c = cop({ pop = 7, targets = me.h }) attacks(p, 5) eq(got("remove", c), 0, "gun off you") eq(got("arrest", c), 0, "arrest") end
 -- crimes are the game's: it can only drop all or none of what you did to someone, a robbery too
 function C.no_crime_native() for _, stars in { 0, 1, 2 } do me.stars = stars attacks(hot_one({}), 3) end for name in N do assert(not string.find(name, "CRIME"), name) end end
@@ -117,7 +139,8 @@ end
 function C.officers_are_forgotten() local seen for i = 1, 60 do local p = hot_one({}) local c = cop({ targets = me.h, blind = true }) attacks(p, 1) W.e[p.h] = nil W.e[c.h] = nil end run(400) local n = 0 for _, t in debugtables() do for _ in t do n += 1 end end eq(n, 0, "left in the tables") end
 function C.slow_frames() local p = calm_one(mad({})) local d = road({ x = 20 }) for _ = 1, 20 do W.t += 1 W.tick(1) end assert(got("remove", p) >= 1, "people") eq(got("ability", d), 1, "cars") end
 function C.errors_far_apart() local real = vise.memory.read for _ = 1, 5 do vise.memory.read = function() vise.memory.read = real error("hiccup") end run(90) end local p = calm_one(mad({})) run(2) eq(got("remove", p), 1, "times") W.log = {} end
-function C.log_is_short() run(1300) eq(#W.log, 5, "lines") print(W.log[2]) print(W.log[3]) end
+function C.log_is_short() run(1300) eq(#W.log, 7, "lines") print(W.log[2]) print(W.log[3]) print(W.log[4]) end
+function C.log_counts_reasons() local mine = vehicle({ driver = me }) me.car = mine run(40) local c = vehicle({ x = 6 }) hurts(mine, c) run(85) local pc, cars, dead = string.match(W.log[3], "reason (%d+)%% .- hit: (%d+), .- killed: (%d+)") pc, cars = tonumber(pc), tonumber(cars) assert(pc > 40 and pc < 60, W.log[3]) assert(cars >= 2 and cars <= 4, W.log[3]) eq(dead, "0", "killed") end
 function C.load() for i = 1, 26 do hot_one(mad({})) end for i = 1, 6 do cop({ x = 9 + i }) end for i = 1, 48 do road({ x = i }) end local worst, sum, n = 0, 0, 0 for i = 1, 600 do W.t += 1 / 60 local before = W.n or 0 local t = os.clock() W.tick(1 / 60) local ms = (os.clock() - t) * 1000 sum += ms worst = math.max(worst, ms) n = math.max(n, W.n - before) end print(string.format("load: 32 people and 48 cars: at most %d natives in a frame; script and made-up street %.2f ms at worst, %.3f on average", n, worst, sum / 600)) assert(n < 1100, n) end
 function C.each_native_can_fail()
 	for name in N do
@@ -126,7 +149,7 @@ function C.each_native_can_fail()
 		W.e[p.h] = nil W.e[a.h] = nil W.e[c.h] = nil run(1)
 	end
 	W.fail = {}
-	for _, s in W.log do assert(string.find(s, "goes on without") or string.find(s, "running") or string.find(s, " min: ") or string.find(s, "kinds of people") or string.find(s, "paused, can't tell") or string.find(s, "goes on$"), s) end
+	for _, s in W.log do assert(string.find(s, "goes on without") or string.find(s, "running") or string.find(s, " min: ") or string.find(s, "kinds of people") or string.find(s, "you gave no reason") or string.find(s, "paused, can't tell") or string.find(s, "goes on$"), s) end
 	run(60) local p = calm_one(mad({})) run(2) eq(got("remove", p), 1, "it stopped working")
 end
 -- Without an answer to these, nothing at all may be done about the person or the officer.

@@ -58,6 +58,8 @@ N = {
 	["VEHICLE::GET_VEHICLE_CLASS"] = function(h) return E(h).class end,
 	["PED::IS_PED_A_PLAYER"] = function(h) return v(E(h), "player", false) end,
 	["PED::IS_PED_HUMAN"] = function(h) return not v(E(h), "animal", false) end,
+	["PED::IS_PED_RAGDOLL"] = function(h) return v(E(h), "ragdoll", false) end,
+	["PLAYER::IS_PLAYER_BEING_ARRESTED"] = function(h, b) assert(h == me.h and b == true) return v(me, "busted", false) end,
 	["PED::IS_PED_ON_FOOT"] = function(h) return E(h).foot end,
 	["PED::IS_PED_FLEEING"] = function(h) return v(E(h), "flees", false) end,
 	["PED::IS_PED_INCAPACITATED"] = function(h) return v(E(h), "down", false) end,
