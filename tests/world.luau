@@ -55,6 +55,8 @@ N = {
 	["ITEMSETS::DESTROY_ITEMSET"] = function(s) assert(W.sets[s]) W.sets[s] = nil end,
 	["MISC::_GET_VEHICLE_FROM_INDEXED_ITEM"] = function(i) return W.sets[i // 1000][i % 1000 + 1] end,
 	["VEHICLE::GET_PED_IN_VEHICLE_SEAT"] = function(h) local d = E(h).driver return if d then d.h else NONE end,
+	["VEHICLE::IS_THIS_MODEL_A_BIKE"] = function(m) return m == "0xB1" end,
+	["VEHICLE::IS_THIS_MODEL_A_BICYCLE"] = function(m) return m == "0xB2" end,
 	["VEHICLE::GET_VEHICLE_CLASS"] = function(h) return E(h).class end,
 	["PED::IS_PED_A_PLAYER"] = function(h) return v(E(h), "player", false) end,
 	["PED::IS_PED_HUMAN"] = function(h) return not v(E(h), "animal", false) end,
@@ -89,7 +91,7 @@ N = {
 	["PED::SET_DRIVER_AGGRESSIVENESS"] = function(h, a) rec("aggressive", h, a) end,
 	["EVENT::SUPPRESS_AGITATION_EVENTS_NEXT_FRAME"] = function() rec("agitation") end,
 }
-local KINDS = { h = "string", b = "boolean", i32 = "number", u32 = "number", f32 = "number", buf = "buffer" }
+local KINDS = { h = "string", u64 = "string", b = "boolean", i32 = "number", u32 = "number", f32 = "number", buf = "buffer" }
 vise = {
 	log = function(s) assert(#s <= 256, "a log line is too long") table.insert(W.log, s) end,
 	perf = { now_ms = function() return W.t * 1000 end },

@@ -1,4 +1,4 @@
--- Calm Streets 0.2.4: people, drivers and police who only turn on you when you give them a reason.
+-- Calm Streets 0.2.5: people, drivers and police who only turn on you when you give them a reason.
 -- For GTA VI 1.0.2.1 with VISE. Offline story mode. No menu, no keys, nothing on screen.
 -- To remove it, delete this file. To change it, edit the values below and save.
 -- Parts of the reading of nearby people come from Lively NPCs, Copyright (c) 2026 mirrox1337, MIT License:
@@ -6,7 +6,7 @@
 
 local PEOPLE = true -- street people don't pick fights with you for nothing
 local HOT_HEADS = 10 -- this many in 100 keep their temper anyway, so the city keeps its edge (0: none)
-local DRIVERS = true -- calmer, more careful drivers near you
+local DRIVERS = true -- calmer, more careful drivers near you; not riders of motorbikes and bicycles
 local KEEP_LANE = false -- EXPERIMENT, off: slower cars ahead of you are asked to stay in their lane while you drive fast.
 -- No way of driving is known yet that does this in GTA VI, and a driver's own way can't be read, so not given back exactly.
 local FAST = 18 -- for KEEP_LANE: what counts as fast, in metres a second (18 is about 65 km/h or 40 mph)
@@ -14,7 +14,7 @@ local POLICE = true -- police go after whoever attacked you, not after you, whil
 
 -- ---- nothing to change below ----------------------------------------------------------------------------------------
 
-local VERSION = "0.2.4"
+local VERSION = "0.2.5"
 local STYLE = 0x104087 -- the way of driving that the game's own scripts give a wandering driver most often
 local STYLE_KEEP = 262315 -- the experiment: GTA V's normal way without its bit for changing lanes; unproven here
 local FRESH = 45 -- a fight is over when nobody has done anything for this many seconds
@@ -494,6 +494,14 @@ local function let_all_go()
 	end
 end
 
+-- Motorbikes and bicycles: their riders keep the game's own way of riding. Without an answer it isn't known, so hands off too.
+local function no_bike(car)
+	local model = native("ENTITY::GET_ENTITY_MODEL", "h->u64", car)
+	return model ~= nil
+		and no("VEHICLE::IS_THIS_MODEL_A_BIKE", "u64->b", model)
+		and no("VEHICLE::IS_THIS_MODEL_A_BICYCLE", "u64->b", model)
+end
+
 local function scan_cars(me)
 	local mine = if KEEP_LANE then driven(me) else nil
 	local speed = if mine then native("ENTITY::GET_ENTITY_SPEED", "h->f32", mine) or 0 else 0
@@ -541,6 +549,7 @@ local function scan_cars(me)
 			or not no("ENTITY::IS_ENTITY_DEAD", "h->b", driver)
 			or not no("PED::IS_PED_FLEEING", "h->b", driver)
 			or not no("PED::IS_PED_IN_COMBAT", "h,h->b", driver, me)
+			or not no_bike(car)
 		then
 			continue
 		end
